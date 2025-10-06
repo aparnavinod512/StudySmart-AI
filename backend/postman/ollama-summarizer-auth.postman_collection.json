@@ -1,0 +1,942 @@
+{
+  "info": {
+    "name": "Ollama Document Summarizer & Q&A API (With Auth)",
+    "description": "Complete API collection with JWT authentication for the Ollama Document Summarizer system.\n\n## Quick Start\n1. **Login or Register** - Token is automatically saved to environment\n2. **Upload a document** - File ID is auto-saved\n3. **Start conversation** - Conversation ID is auto-saved\n4. **Ask questions** - All variables are used automatically!\n\n## Automatic Token Management\n✅ Login/Register automatically saves JWT token to `auth_token` variable\n✅ Token is automatically included in Authorization header for all protected endpoints\n✅ No manual copying/pasting required!\n✅ Check Postman Console for detailed logs\n\n## Default Admin Account\n- Email: admin@example.com\n- Password: admin123\n- ⚠️ Change password after first login!\n\n## Environment Variables (Auto-Managed)\n- `base_url`: Server URL (default: http://localhost:3000)\n- `auth_token`: JWT Bearer token (auto-saved on login/register)\n- `file_id`: Uploaded file ID (auto-saved on upload)\n- `conversation_id`: Conversation ID (auto-saved on start conversation)\n- `chat_id`: General chat ID (auto-saved on start general chat)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "ollama-summarizer-auth-v1"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{auth_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const jsonData = pm.response.json();",
+                  "    ",
+                  "    // Save token to environment variable",
+                  "    pm.environment.set(\"auth_token\", jsonData.token);",
+                  "    ",
+                  "    // Also set as collection variable for compatibility",
+                  "    pm.collectionVariables.set(\"auth_token\", jsonData.token);",
+                  "    ",
+                  "    console.log(\"✅ Registration successful!\");",
+                  "    console.log(\"🔑 Token saved to environment:\", jsonData.token.substring(0, 30) + \"...\");",
+                  "    console.log(\"👤 User ID:\", jsonData.user.userId);",
+                  "    console.log(\"📧 Email:\", jsonData.user.email);",
+                  "    console.log(\"👥 Role:\", jsonData.user.role);",
+                  "    console.log(\"\\n💡 Token will be automatically used in all protected endpoints\");",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\",\n  \"name\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Register a new user account.\n\n**Request Body:**\n- `email` (required): User email address\n- `password` (required): Password (min 6 characters)\n- `name` (required): User full name\n- `role` (optional): User role - defaults to 'user'\n\n**Response:**\n- Returns user object and JWT token\n- Token is automatically saved to environment\n\n**Default Role:** user (can be changed by admin later)\n\n**Error Codes:**\n- 400: Missing required fields\n- 409: User already exists\n- 500: Server error"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\",\n  \"name\": \"John Doe\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "register"]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"User registered successfully\",\n  \"user\": {\n    \"userId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n    \"email\": \"user@example.com\",\n    \"name\": \"John Doe\",\n    \"role\": \"user\",\n    \"isActive\": true,\n    \"createdAt\": \"2024-01-15T10:30:00.000Z\",\n    \"updatedAt\": \"2024-01-15T10:30:00.000Z\"\n  },\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJhMWIyYzNkNC1lNWY2LTc4OTAtYWJjZC1lZjEyMzQ1Njc4OTAiLCJlbWFpbCI6InVzZXJAZXhhbXBsZS5jb20iLCJyb2xlIjoidXNlciIsImlhdCI6MTYxMDcxMDIwMCwiZXhwIjoxNjExMzE1MDAwfQ.signature\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    ",
+                  "    // Save token to environment variable",
+                  "    pm.environment.set(\"auth_token\", jsonData.token);",
+                  "    ",
+                  "    // Also set as collection variable for compatibility",
+                  "    pm.collectionVariables.set(\"auth_token\", jsonData.token);",
+                  "    ",
+                  "    console.log(\"✅ Login successful!\");",
+                  "    console.log(\"\");",
+                  "    console.log(\"💬 \" + jsonData.welcomeMessage);",
+                  "    console.log(\"\");",
+                  "    console.log(\"🔑 Token saved to environment:\", jsonData.token.substring(0, 30) + \"...\");",
+                  "    console.log(\"👤 User:\", jsonData.user.name);",
+                  "    console.log(\"📧 Email:\", jsonData.user.email);",
+                  "    console.log(\"👥 Role:\", jsonData.user.role);",
+                  "    console.log(\"🕐 Last Login:\", jsonData.user.lastLogin || 'First login');",
+                  "    console.log(\"\");",
+                  "    console.log(\"💡 Token will be automatically used in all protected endpoints\");",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login with email and password to get JWT token.\n\n**Request Body:**\n- `email` (required): User email\n- `password` (required): User password\n\n**Response:**\n- Returns user object and JWT token\n- Token is automatically saved to environment\n- Token expires in 7 days (configurable)\n\n**Default Admin:**\n- Email: admin@example.com\n- Password: admin123\n\n**Error Codes:**\n- 400: Missing credentials\n- 401: Invalid credentials\n- 403: Account disabled\n- 500: Server error"
+          },
+          "response": [
+            {
+              "name": "Admin Login Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"admin123\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "login"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Login successful\",\n  \"user\": {\n    \"userId\": \"admin-uuid\",\n    \"email\": \"admin@example.com\",\n    \"name\": \"Admin User\",\n    \"role\": \"admin\",\n    \"isActive\": true,\n    \"lastLogin\": \"2024-01-15T10:35:00.000Z\",\n    \"createdAt\": \"2024-01-01T00:00:00.000Z\",\n    \"updatedAt\": \"2024-01-15T10:35:00.000Z\"\n  },\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get My Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    ",
+                  "    console.log(\"✅ Profile retrieved successfully!\");",
+                  "    console.log(\"\");",
+                  "    console.log(\"💬 \" + jsonData.welcomeMessage);",
+                  "    console.log(\"\");",
+                  "    console.log(\"👤 User:\", jsonData.user.name);",
+                  "    console.log(\"📧 Email:\", jsonData.user.email);",
+                  "    console.log(\"👥 Role:\", jsonData.user.role);",
+                  "    console.log(\"🆔 User ID:\", jsonData.user.userId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Get current authenticated user's profile with personalized welcome message.\n\n**Authentication:** Required (Bearer token)\n\n**Response:**\n- Dynamic welcome message (generated by AI)\n- User object without password\n\n**Use Cases:**\n- Verify token is valid\n- Get current user info\n- Check user role\n- Get personalized greeting"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Updated\",\n  \"email\": \"newemail@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/profile",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "profile"]
+            },
+            "description": "Update user profile information.\n\n**Authentication:** Required\n\n**Request Body:**\n- `name` (optional): New name\n- `email` (optional): New email\n\n**Notes:**\n- Email must be unique\n- Cannot change role (admin only)\n- Cannot change password (use /auth/password)"
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"admin123\",\n  \"newPassword\": \"newSecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "password"]
+            },
+            "description": "Change user password.\n\n**Authentication:** Required\n\n**Request Body:**\n- `currentPassword` (required): Current password\n- `newPassword` (required): New password (min 6 chars)\n\n**Security:**\n- Must provide correct current password\n- New password is hashed before storage\n\n**Important:**\n- Change default admin password after first login!"
+          },
+          "response": []
+        },
+        {
+          "name": "List All Users (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/users",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "users"]
+            },
+            "description": "Get list of all users.\n\n**Authentication:** Required (Admin only)\n\n**Response:**\n- Array of all users (without passwords)\n- Includes user count\n\n**Access:**\n- Only admin users can access\n- Returns 403 for non-admin users"
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Role (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"moderator\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/users/:userId/role",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "users", ":userId", "role"],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "user-uuid-here"
+                }
+              ]
+            },
+            "description": "Update a user's role.\n\n**Authentication:** Required (Admin only)\n\n**Request Body:**\n- `role` (required): New role (user, admin, moderator)\n\n**Restrictions:**\n- Admin cannot change own role\n- Prevents accidental self-demotion\n\n**Valid Roles:**\n- user: Regular user\n- admin: Full access\n- moderator: Limited admin access"
+          },
+          "response": []
+        },
+        {
+          "name": "Deactivate User (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/users/:userId",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "users", ":userId"],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "user-uuid-here"
+                }
+              ]
+            },
+            "description": "Deactivate a user account.\n\n**Authentication:** Required (Admin only)\n\n**Notes:**\n- Sets isActive to false (soft delete)\n- User cannot login but data remains\n- Admin cannot delete own account\n\n**Effect:**\n- User is logged out\n- Future login attempts fail\n- Data remains in database"
+          },
+          "response": []
+        }
+      ],
+      "description": "Authentication and user management endpoints"
+    },
+    {
+      "name": "Document Upload",
+      "item": [
+        {
+          "name": "Upload Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.environment.set(\"file_id\", jsonData.fileId);",
+                  "    console.log(\"File ID saved:\", jsonData.fileId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Upload PDF, DOCX, or TXT file"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/upload",
+              "host": ["{{base_url}}"],
+              "path": ["upload"]
+            },
+            "description": "Upload a document for processing.\n\n**Authentication:** Required (Bearer token)\n\n**File Ownership:**\n- File is associated with authenticated user\n- userId and user details are saved\n- Only owner (or admin) can access\n\n**Supported Formats:**\n- PDF (.pdf)\n- Word (.docx)\n- Text (.txt)\n\n**Process:**\n1. Extract text from file\n2. Split into chunks\n3. Generate AI summary\n4. Store with user ownership\n\n**Response:**\n- fileId (auto-saved to environment)\n- AI-generated summary\n- User ownership info"
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Multiple Documents (Bulk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    ",
+                  "    console.log(\"✅ Bulk upload complete!\");",
+                  "    console.log(\"\");",
+                  "    console.log(\"📊 Results: \" + jsonData.successCount + \" success, \" + jsonData.failedCount + \" failed\");",
+                  "    console.log(\"📁 Total files: \" + jsonData.total);",
+                  "    console.log(\"\");",
+                  "    ",
+                  "    // Save ALL successful file IDs for multi-file conversations",
+                  "    const successfulFiles = jsonData.files.filter(f => f.status === 'success');",
+                  "    ",
+                  "    if (successfulFiles.length > 0) {",
+                  "        // Save first file ID (for backward compatibility)",
+                  "        pm.environment.set(\"file_id\", successfulFiles[0].fileId);",
+                  "        pm.collectionVariables.set(\"file_id\", successfulFiles[0].fileId);",
+                  "        ",
+                  "        // Save ALL file IDs as JSON array for multi-file conversations",
+                  "        const allFileIds = successfulFiles.map(f => f.fileId);",
+                  "        pm.environment.set(\"bulk_file_ids\", JSON.stringify(allFileIds));",
+                  "        pm.collectionVariables.set(\"bulk_file_ids\", JSON.stringify(allFileIds));",
+                  "        ",
+                  "        console.log(\"💾 Saved \" + allFileIds.length + \" file IDs for multi-file conversation\");",
+                  "        console.log(\"📌 First file ID (file_id):\", successfulFiles[0].fileId);",
+                  "        console.log(\"📌 All file IDs (bulk_file_ids):\", JSON.stringify(allFileIds));",
+                  "        console.log(\"\");",
+                  "        console.log(\"💡 You can now start a conversation with ALL uploaded files!\");",
+                  "        console.log(\"   Use: {\\\"fileIds\\\": \" + JSON.stringify(allFileIds) + \"}\");",
+                  "    }",
+                  "    ",
+                  "    console.log(\"\");",
+                  "    console.log(\"📄 File details:\");",
+                  "    jsonData.files.forEach((file, index) => {",
+                  "        const status = file.status === 'success' ? '✅' : '❌';",
+                  "        console.log(status + \" \" + (index + 1) + \". \" + file.filename + \" - \" + file.status);",
+                  "        if (file.status === 'success') {",
+                  "            console.log(\"   FileID: \" + file.fileId);",
+                  "            console.log(\"   Chunks: \" + file.chunkCount);",
+                  "        } else {",
+                  "            console.log(\"   Error: \" + file.error);",
+                  "        }",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select multiple files (PDF, DOCX, TXT)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/upload/bulk",
+              "host": ["{{base_url}}"],
+              "path": ["upload", "bulk"]
+            },
+            "description": "Upload multiple documents at once (max 10 files).\n\n**Authentication:** Required (Bearer token)\n\n**Request:**\n- Field name: `files` (multiple files)\n- Max files: 10 per request\n\n**Supported Formats:**\n- PDF (.pdf)\n- Word (.docx)\n- Text (.txt)\n\n**Process:**\n- All files processed in parallel\n- Each file independently extracted, chunked, and summarized\n- Partial success allowed (some files can fail)\n\n**Response:**\n- Array of file results with status\n- Success/failure counts\n- First successful fileId auto-saved\n\n**Benefits:**\n- Faster than uploading files one by one\n- Batch processing with parallel execution\n- Detailed status for each file"
+          },
+          "response": []
+        }
+      ],
+      "description": "Document upload with user ownership tracking"
+    },
+    {
+      "name": "Conversational Q&A",
+      "item": [
+        {
+          "name": "Start Conversation (Single or Multiple Files)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.environment.set(\"conversation_id\", jsonData.conversationId);",
+                  "    pm.collectionVariables.set(\"conversation_id\", jsonData.conversationId);",
+                  "    ",
+                  "    console.log(\"✅ Conversation started successfully!\");",
+                  "    console.log(\"🆔 Conversation ID:\", jsonData.conversationId);",
+                  "    console.log(\"📁 Files in conversation:\", jsonData.files.length);",
+                  "    console.log(\"\");",
+                  "    console.log(\"📄 Files:\");",
+                  "    jsonData.files.forEach((file, index) => {",
+                  "        console.log(`  ${index + 1}. ${file.filename} (${file.fileId})`);",
+                  "    });",
+                  "    console.log(\"\");",
+                  "    console.log(\"💡 You can now chat about all these documents together!\");",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileIds\": [\"{{file_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/start",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "start"]
+            },
+            "description": "Start a new conversation about one or multiple documents.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only start conversation on own files\n- Admin can access any file\n\n**Request (New):**\n- `fileIds`: Array of document IDs to chat about\n  - Example: {\"fileIds\": [\"id1\", \"id2\", \"id3\"]}\n  - Supports 1 or more files\n\n**Request (Backward Compatible):**\n- `fileId`: Single document ID (auto-converted to array)\n  - Example: {\"fileId\": \"id1\"}\n\n**Response:**\n- conversationId (auto-saved)\n- Array of files in conversation\n- Associated with current user\n\n**Multi-File Benefits:**\n- Chat about multiple documents at once\n- AI draws from all documents to answer\n- See which document each answer comes from"
+          },
+          "response": []
+        },
+        {
+          "name": "Chat (Non-Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"question\": \"What are the main topics covered?\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/chat",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "chat"]
+            },
+            "description": "Ask a question in a conversation.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only access own conversations\n- Admin can access all conversations\n\n**Context:**\n- Uses last 6 messages for context\n- Understands references to previous answers"
+          },
+          "response": []
+        },
+        {
+          "name": "Chat Stream (SSE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"question\": \"Tell me more about that\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/chat-stream",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "chat-stream"]
+            },
+            "description": "Ask a question with streaming response.\n\n**Authentication:** Required\n\n**Access Control:**\n- Own conversations only (or admin)\n\n**Response:** Server-Sent Events (SSE)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Conversation History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversation/{{conversation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "{{conversation_id}}"]
+            },
+            "description": "Get complete conversation history.\n\n**Authentication:** Required\n\n**Access Control:**\n- Own conversations only (or admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "List My Conversations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations?fileId={{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversations"],
+              "query": [
+                {
+                  "key": "fileId",
+                  "value": "{{file_id}}",
+                  "description": "Optional: Filter by file"
+                }
+              ]
+            },
+            "description": "List all conversations.\n\n**Authentication:** Required\n\n**Filtering:**\n- Regular users: See only own conversations\n- Admins: See all conversations\n- Optional fileId filter"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Conversation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversation/{{conversation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "{{conversation_id}}"]
+            },
+            "description": "Delete a conversation.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only delete own conversations\n- Admin can delete any conversation"
+          },
+          "response": []
+        }
+      ],
+      "description": "Conversational Q&A with user-based access control"
+    },
+    {
+      "name": "Single Question Q&A",
+      "item": [
+        {
+          "name": "Ask Question (Non-Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{file_id}}\",\n  \"question\": \"What is the main conclusion?\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/qa",
+              "host": ["{{base_url}}"],
+              "path": ["qa"]
+            },
+            "description": "Ask a single question without conversation context.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only query own files\n- Admin can query any file\n\n**No History:**\n- Stateless query\n- No conversation saved"
+          },
+          "response": []
+        },
+        {
+          "name": "Ask Question (Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{file_id}}\",\n  \"question\": \"Summarize in 3 points\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/qa-stream",
+              "host": ["{{base_url}}"],
+              "path": ["qa-stream"]
+            },
+            "description": "Ask a single question with streaming.\n\n**Authentication:** Required\n\n**Access Control:**\n- Own files only (or admin)\n\n**Response:** SSE stream"
+          },
+          "response": []
+        }
+      ],
+      "description": "Single question Q&A with access control"
+    },
+    {
+      "name": "General Chat (No Files)",
+      "item": [
+        {
+          "name": "Start General Chat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.environment.set(\"chat_id\", jsonData.chatId);",
+                  "    pm.collectionVariables.set(\"chat_id\", jsonData.chatId);",
+                  "    console.log(\"✅ General chat started!\");",
+                  "    console.log(\"💬 Chat ID saved:\", jsonData.chatId);",
+                  "    console.log(\"📝 Title:\", jsonData.title);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"My General Chat\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/general-chat/start",
+              "host": ["{{base_url}}"],
+              "path": ["general-chat", "start"]
+            },
+            "description": "Start a new general chat session (no file required).\n\n**Authentication:** Required\n\n**Request Body:**\n- `title` (optional): Chat title (defaults to 'New Chat')\n\n**Response:**\n- chatId (auto-saved to environment)\n- Associated with current user\n\n**Use Case:**\n- Ask general questions without uploading documents\n- Chat about anything with AI assistant"
+          },
+          "response": []
+        },
+        {
+          "name": "Send Message (Non-Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatId\": \"{{chat_id}}\",\n  \"message\": \"What is machine learning?\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/general-chat/message",
+              "host": ["{{base_url}}"],
+              "path": ["general-chat", "message"]
+            },
+            "description": "Send a message in general chat.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only access own chats\n- Admin can access all chats\n\n**Features:**\n- Maintains conversation history\n- Uses last 10 messages for context\n- Auto-generates title from first message\n\n**Response:**\n- AI assistant answer\n- Chat title"
+          },
+          "response": []
+        },
+        {
+          "name": "Send Message (Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatId\": \"{{chat_id}}\",\n  \"message\": \"Explain quantum computing in simple terms\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/general-chat/message-stream",
+              "host": ["{{base_url}}"],
+              "path": ["general-chat", "message-stream"]
+            },
+            "description": "Send a message with streaming response (SSE).\n\n**Authentication:** Required\n\n**Access Control:**\n- Own chats only (or admin)\n\n**Response:** Server-Sent Events (SSE)\n- Real-time token streaming\n- Conversation saved to database\n- Auto-generated title from first message"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Chat History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/general-chat/{{chat_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["general-chat", "{{chat_id}}"]
+            },
+            "description": "Get complete chat history.\n\n**Authentication:** Required\n\n**Access Control:**\n- Own chats only (or admin)\n\n**Response:**\n- chatId\n- title\n- All messages with timestamps\n- createdAt / updatedAt"
+          },
+          "response": []
+        },
+        {
+          "name": "List My Chats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/general-chats",
+              "host": ["{{base_url}}"],
+              "path": ["general-chats"]
+            },
+            "description": "List all general chats.\n\n**Authentication:** Required\n\n**Filtering:**\n- Regular users: See only own chats\n- Admins: See all chats\n\n**Response:**\n- Array of chats sorted by last update\n- Includes title, message count, last message preview"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Chat",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/general-chat/{{chat_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["general-chat", "{{chat_id}}"]
+            },
+            "description": "Delete a general chat.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only delete own chats\n- Admin can delete any chat"
+          },
+          "response": []
+        }
+      ],
+      "description": "General chat without files - ask anything!"
+    },
+    {
+      "name": "File Management",
+      "item": [
+        {
+          "name": "List My Files",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files",
+              "host": ["{{base_url}}"],
+              "path": ["files"]
+            },
+            "description": "List all uploaded files.\n\n**Authentication:** Required\n\n**Filtering:**\n- Regular users: See only own files\n- Admins: See all files with ownership info\n\n**Response includes:**\n- File metadata\n- Upload info (uploadedBy)\n- Chunk count"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete File",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["files", "{{file_id}}"]
+            },
+            "description": "Delete a file.\n\n**Authentication:** Required\n\n**Access Control:**\n- Can only delete own files\n- Admin can delete any file\n\n**Note:**\n- Does NOT delete conversations\n- Conversations will reference deleted file"
+          },
+          "response": []
+        }
+      ],
+      "description": "File management with user ownership"
+    },
+    {
+      "name": "Health & Info",
+      "item": [
+        {
+          "name": "API Info",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": ["{{base_url}}"],
+              "path": [""]
+            },
+            "description": "Get API information and endpoint list.\n\n**No Authentication Required**"
+          },
+          "response": []
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Check server and database health.\n\n**No Authentication Required**"
+          },
+          "response": []
+        }
+      ],
+      "description": "Public endpoints for health and info"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request script",
+          "// Check if auth token is available for debugging",
+          "const token = pm.environment.get('auth_token') || pm.collectionVariables.get('auth_token');",
+          "",
+          "if (!token && pm.request.auth && pm.request.auth.type !== 'noauth') {",
+          "    console.warn('⚠️  No auth token found. Please login or register first.');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test script",
+          "// Check for auth errors",
+          "if (pm.response.code === 401) {",
+          "    console.error('❌ Authentication failed - Token may be expired or invalid');",
+          "    console.log('💡 Try logging in again to get a fresh token');",
+          "}",
+          "",
+          "if (pm.response.code === 403) {",
+          "    console.error('❌ Access forbidden - Insufficient permissions');",
+          "    console.log('💡 This action requires admin role or resource ownership');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "file_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conversation_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "chat_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

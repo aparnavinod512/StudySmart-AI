@@ -1,0 +1,119 @@
+/* ===== THEME VARIABLES - FEY INSPIRED ===== */
+
+:root {
+  --transition-speed: 0.3s;
+}
+
+/* Light Theme */
+[data-theme='light'] {
+  /* Background colors */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-tertiary: #e9ecef;
+  --bg-gradient: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+
+  /* Text colors */
+  --text-primary: #1a1a1a;
+  --text-secondary: #6c757d;
+  --text-tertiary: #868F97;
+
+  /* Border colors */
+  --border-primary: rgba(0, 0, 0, 0.08);
+  --border-secondary: rgba(0, 0, 0, 0.12);
+
+  /* Accent colors - Vibrant for light theme */
+  --accent-primary: #8b5cf6;
+  --accent-secondary: #ec4899;
+  --accent-tertiary: #f59e0b;
+  --accent-gradient: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+
+  /* Component specific */
+  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-gradient: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+  --input-bg: #f8f9fa;
+  --input-border: rgba(0, 0, 0, 0.1);
+  --input-focus-border: #479FFA;
+  --input-focus-shadow: rgba(71, 159, 250, 0.2);
+
+  /* Shadows */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+
+  /* Glassmorphism */
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --backdrop-blur: blur(20px);
+  --backdrop-saturate: saturate(100%);
+}
+
+/* Dark Theme (Default) - FEY STYLE */
+[data-theme='dark'] {
+  /* Background colors - Pure black base like Fey */
+  --bg-primary: #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary: #141414;
+  --bg-gradient: linear-gradient(135deg, #000000 0%, #0a0a0a 100%);
+
+  /* Text colors - High contrast white and soft gray */
+  --text-primary: #ffffff;
+  --text-secondary: #868F97;
+  --text-tertiary: #6c757d;
+
+  /* Border colors - Subtle */
+  --border-primary: rgba(255, 255, 255, 0.08);
+  --border-secondary: rgba(255, 255, 255, 0.12);
+
+  /* Accent colors - Vibrant Purple/Pink for dark theme */
+  --accent-primary: #a78bfa;      /* Vibrant Purple */
+  --accent-secondary: #f472b6;    /* Hot Pink */
+  --accent-tertiary: #fbbf24;     /* Amber */
+  --accent-gradient: linear-gradient(135deg, #a78bfa 0%, #f472b6 50%, #fbbf24 100%);
+
+  /* Component specific */
+  --card-bg: rgba(10, 10, 10, 0.6);
+  --card-gradient: linear-gradient(135deg, #000000 0%, #0a0a0a 100%);
+  --input-bg: rgba(20, 20, 20, 0.8);
+  --input-border: rgba(255, 255, 255, 0.1);
+  --input-focus-border: #a78bfa;
+  --input-focus-shadow: rgba(167, 139, 250, 0.3);
+
+  /* Shadows - Subtle in dark mode */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.7);
+
+  /* Glassmorphism - Frosted glass effect */
+  --glass-bg: rgba(20, 20, 20, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --backdrop-blur: blur(20px);
+  --backdrop-saturate: saturate(100%);
+
+  /* Particle colors */
+  --particle-color-1: #a78bfa;
+  --particle-color-2: #f472b6;
+  --particle-color-3: #fbbf24;
+  --particle-color-4: #c084fc;
+  --particle-link: #a78bfa;
+}
+
+/* Smooth theme transitions */
+* {
+  transition: background-color var(--transition-speed) ease,
+              border-color var(--transition-speed) ease,
+              color var(--transition-speed) ease;
+}
+
+/* Disable transitions on specific elements */
+.no-transition,
+.no-transition * {
+  transition: none !important;
+}
+
+/* Glassmorphism utility class */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--glass-border);
+}

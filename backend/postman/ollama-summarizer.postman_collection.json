@@ -1,0 +1,692 @@
+{
+  "info": {
+    "name": "Ollama Document Summarizer & Q&A API (Legacy - No Auth)",
+    "description": "⚠️ **DEPRECATED:** This collection does not include authentication and will NOT work with the current API.\n\n**Please use:** `ollama-summarizer-auth.postman_collection.json` instead.\n\n---\n\n## Why This Collection Won't Work\n\nThe API now requires JWT authentication for all protected endpoints. This legacy collection:\n- ❌ No authentication support\n- ❌ Will return 401 Unauthorized errors\n- ❌ Cannot upload files\n- ❌ Cannot create conversations\n\n## Migration Guide\n\n1. Import the new collection: `ollama-summarizer-auth.postman_collection.json`\n2. Login to get JWT token (auto-saved)\n3. Use authenticated endpoints\n\nSee `AUTH-GUIDE.md` for complete documentation.\n\n---\n\n## Legacy Information (For Reference)\n\nComplete API collection for the Ollama Document Summarizer system. This API allows you to upload documents (PDF, DOCX, TXT), get AI-powered summaries, and have conversational Q&A sessions about document content.\n\n## Base URL\nDefault: `http://localhost:3000`\n\n## Environment Variables\n- `base_url`: Server base URL (default: http://localhost:3000)\n- `file_id`: Stored after upload\n- `conversation_id`: Stored after starting conversation",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "ollama-summarizer-v1"
+  },
+  "item": [
+    {
+      "name": "Health & Info",
+      "item": [
+        {
+          "name": "Get API Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": ["{{base_url}}"],
+              "path": [""]
+            },
+            "description": "Returns API information including version and available endpoints.\n\n**Response Fields:**\n- `name`: API name\n- `version`: API version\n- `endpoints`: Object containing all available endpoints organized by category"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/",
+                  "host": ["{{base_url}}"],
+                  "path": [""]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"name\": \"Document Q&A Chatbot API\",\n  \"version\": \"1.0.0\",\n  \"endpoints\": {\n    \"upload\": \"POST /upload\",\n    \"conversational\": {\n      \"start\": \"POST /conversation/start\",\n      \"chat\": \"POST /conversation/chat\",\n      \"chatStream\": \"POST /conversation/chat-stream\",\n      \"history\": \"GET /conversation/:conversationId\",\n      \"list\": \"GET /conversations\",\n      \"delete\": \"DELETE /conversation/:conversationId\"\n    },\n    \"singleQuestion\": {\n      \"qa\": \"POST /qa\",\n      \"qaStream\": \"POST /qa-stream\"\n    },\n    \"files\": {\n      \"list\": \"GET /files\",\n      \"delete\": \"DELETE /files/:fileId\"\n    },\n    \"health\": \"GET /health\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Check server and database health status.\n\n**Response Fields:**\n- `status`: Server status (\"ok\" if running)\n- `mongodb`: MongoDB connection status (\"connected\" or \"disconnected\")\n- `timestamp`: Current server timestamp in ISO format"
+          },
+          "response": [
+            {
+              "name": "Healthy Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": ["{{base_url}}"],
+                  "path": ["health"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"mongodb\": \"connected\",\n  \"timestamp\": \"2024-01-15T10:30:00.000Z\"\n}"
+            }
+          ]
+        }
+      ],
+      "description": "Health check and API information endpoints"
+    },
+    {
+      "name": "Document Upload",
+      "item": [
+        {
+          "name": "Upload Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.environment.set(\"file_id\", jsonData.fileId);",
+                  "    console.log(\"File ID saved:\", jsonData.fileId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Upload a PDF, DOCX, or TXT file"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/upload",
+              "host": ["{{base_url}}"],
+              "path": ["upload"]
+            },
+            "description": "Upload and process a document. The system will:\n1. Extract text from the file (supports PDF, DOCX, TXT)\n2. Split text into manageable chunks\n3. Generate an AI summary using Ollama\n4. Store everything in MongoDB\n\n**Request:**\n- Method: POST (multipart/form-data)\n- Field name: `file`\n- Supported formats: .pdf, .docx, .txt\n- Max size: Check multer config (default unlimited)\n\n**Response Fields:**\n- `fileId`: Unique identifier for the uploaded file (UUID)\n- `summary`: Object containing:\n  - `title`: Suggested document title\n  - `summary`: 3-6 sentence summary\n  - `bullets`: Array of 6 key points\n  - (or) `raw`: Raw summary if JSON parsing fails\n  - (or) `error`: Error message if summarization fails\n- `message`: Success message with next steps\n\n**Error Responses:**\n- 400: No file uploaded or empty file\n- 500: Ollama/processing error\n\n**Notes:**\n- The fileId is automatically saved to environment variables\n- File is deleted from disk after processing\n- Summarization uses first 6 chunks for efficiency"
+          },
+          "response": [
+            {
+              "name": "Success with JSON Summary",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "/path/to/document.pdf"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{base_url}}/upload",
+                  "host": ["{{base_url}}"],
+                  "path": ["upload"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"summary\": {\n    \"title\": \"Understanding Machine Learning Fundamentals\",\n    \"summary\": \"This document provides a comprehensive introduction to machine learning concepts. It covers supervised and unsupervised learning algorithms, neural networks, and practical applications. The content is structured for beginners with coding examples and visualizations.\",\n    \"bullets\": [\n      \"Machine learning enables computers to learn from data without explicit programming\",\n      \"Supervised learning uses labeled data to train predictive models\",\n      \"Neural networks are inspired by biological brain structure\",\n      \"Feature engineering is crucial for model performance\",\n      \"Overfitting occurs when models memorize training data\",\n      \"Cross-validation helps assess model generalization\"\n    ]\n  },\n  \"message\": \"Upload processed and saved to database. Use /qa or /qa-stream with fileId to ask questions.\"\n}"
+            },
+            {
+              "name": "No File Error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": []
+                },
+                "url": {
+                  "raw": "{{base_url}}/upload",
+                  "host": ["{{base_url}}"],
+                  "path": ["upload"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"No file uploaded (field name: file)\"\n}"
+            }
+          ]
+        }
+      ],
+      "description": "Upload and process documents for summarization and Q&A"
+    },
+    {
+      "name": "Conversational Q&A",
+      "item": [
+        {
+          "name": "Start Conversation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.environment.set(\"conversation_id\", jsonData.conversationId);",
+                  "    console.log(\"Conversation ID saved:\", jsonData.conversationId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{file_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/start",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "start"]
+            },
+            "description": "Initialize a new conversation session for a specific document. This creates a conversation context that maintains chat history.\n\n**Request Body:**\n```json\n{\n  \"fileId\": \"uuid-of-uploaded-file\"\n}\n```\n\n**Response Fields:**\n- `conversationId`: Unique conversation session ID (UUID)\n- `fileId`: Associated file ID\n- `filename`: Original filename\n- `message`: Instructions for next steps\n\n**Use Cases:**\n- Start a new Q&A session about a document\n- Create separate conversation threads for the same document\n- Enable context-aware follow-up questions\n\n**Error Responses:**\n- 400: Missing fileId\n- 404: fileId not found in database\n- 500: Database error"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/conversation/start",
+                  "host": ["{{base_url}}"],
+                  "path": ["conversation", "start"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\",\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"filename\": \"machine-learning-guide.pdf\",\n  \"message\": \"Conversation started. Use this conversationId for follow-up questions.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Chat (Non-Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"question\": \"What are the main topics covered in this document?\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/chat",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "chat"]
+            },
+            "description": "Ask a question within a conversation context. The system uses conversation history to understand references and provide contextual answers.\n\n**Request Body:**\n```json\n{\n  \"conversationId\": \"conversation-uuid\",\n  \"question\": \"Your question here\"\n}\n```\n\n**How It Works:**\n1. Retrieves conversation history (last 6 messages)\n2. Scores document chunks by question relevance\n3. Selects top 4 relevant chunks (or top 3 if no matches)\n4. Includes conversation context in prompt\n5. Generates answer using Ollama\n6. Saves question and answer to conversation\n\n**Response Fields:**\n- `answer`: AI-generated response (complete text)\n- `usedChunks`: Array of chunk IDs used for the answer\n- `conversationId`: Current conversation ID\n\n**Context Features:**\n- References previous messages (\"it\", \"that\", \"the previous point\")\n- Maintains topic continuity\n- Understands follow-up questions\n\n**Error Responses:**\n- 400: Missing conversationId or question\n- 404: conversationId or file not found\n- 500: Ollama/processing error"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\",\n  \"question\": \"What are the main topics covered?\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/conversation/chat",
+                  "host": ["{{base_url}}"],
+                  "path": ["conversation", "chat"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"answer\": \"Based on the document, the main topics covered are: 1) Machine learning fundamentals including supervised and unsupervised learning, 2) Neural network architecture and training, 3) Feature engineering and data preprocessing, 4) Model evaluation and validation techniques, and 5) Practical applications with code examples. The document is structured as a beginner-friendly guide.\",\n  \"usedChunks\": [0, 2, 5, 8],\n  \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Chat Stream (SSE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"question\": \"Explain the concept mentioned earlier in more detail\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/conversation/chat-stream",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "chat-stream"]
+            },
+            "description": "Ask a question with real-time streaming response using Server-Sent Events (SSE). Same functionality as /chat but with token-by-token streaming.\n\n**Request Body:**\n```json\n{\n  \"conversationId\": \"conversation-uuid\",\n  \"question\": \"Your question here\"\n}\n```\n\n**Response Format (SSE):**\nThe response is streamed as Server-Sent Events with different event types:\n\n**Event Types:**\n\n1. **Start Event:**\n```json\ndata: {\"type\": \"start\", \"usedChunks\": [0, 2, 5]}\n```\n\n2. **Token Events (multiple):**\n```json\ndata: {\"type\": \"token\", \"content\": \"The\"}\ndata: {\"type\": \"token\", \"content\": \" main\"}\ndata: {\"type\": \"token\", \"content\": \" topics...\"}\n```\n\n3. **Done Event:**\n```json\ndata: {\"type\": \"done\", \"fullText\": \"Complete response here\"}\n```\n\n4. **Error Event (if error occurs):**\n```json\ndata: {\"type\": \"error\", \"message\": \"Error description\"}\n```\n\n**Implementation Notes:**\n- Content-Type: text/event-stream\n- Each line starts with `data: `\n- Connection stays open until completion\n- Full conversation is saved to DB after streaming\n- Client should accumulate tokens for complete response\n\n**Client-Side Example (JavaScript):**\n```javascript\nconst eventSource = new EventSource('/conversation/chat-stream');\n\neventSource.addEventListener('message', (e) => {\n  const data = JSON.parse(e.data);\n  \n  if (data.type === 'start') {\n    console.log('Using chunks:', data.usedChunks);\n  } else if (data.type === 'token') {\n    // Append token to UI\n    appendToChat(data.content);\n  } else if (data.type === 'done') {\n    console.log('Complete:', data.fullText);\n    eventSource.close();\n  } else if (data.type === 'error') {\n    console.error('Error:', data.message);\n    eventSource.close();\n  }\n});\n```\n\n**Benefits:**\n- Better UX with real-time feedback\n- Lower perceived latency\n- Same conversation context as non-streaming"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Conversation History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversation/{{conversation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "{{conversation_id}}"]
+            },
+            "description": "Retrieve complete conversation history including all messages.\n\n**URL Parameters:**\n- `conversationId`: The conversation UUID\n\n**Response Fields:**\n- `conversationId`: Conversation UUID\n- `fileId`: Associated file ID\n- `filename`: Original document filename\n- `messages`: Array of message objects:\n  - `role`: \"user\" or \"assistant\"\n  - `content`: Full message text\n  - `timestamp`: When message was created\n  - `usedChunks`: Array of chunk IDs (for assistant messages)\n- `createdAt`: Conversation creation timestamp\n- `updatedAt`: Last update timestamp\n\n**Use Cases:**\n- Display conversation history in UI\n- Export chat transcripts\n- Analyze conversation patterns\n- Resume interrupted sessions"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/conversation/f1e2d3c4-b5a6-7890-dcba-ef0987654321",
+                  "host": ["{{base_url}}"],
+                  "path": ["conversation", "f1e2d3c4-b5a6-7890-dcba-ef0987654321"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\",\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"filename\": \"machine-learning-guide.pdf\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"What are the main topics?\",\n      \"timestamp\": \"2024-01-15T10:35:00.000Z\",\n      \"usedChunks\": []\n    },\n    {\n      \"role\": \"assistant\",\n      \"content\": \"The main topics covered are machine learning fundamentals, neural networks, and practical applications...\",\n      \"timestamp\": \"2024-01-15T10:35:02.000Z\",\n      \"usedChunks\": [0, 2, 5]\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Tell me more about neural networks\",\n      \"timestamp\": \"2024-01-15T10:36:00.000Z\",\n      \"usedChunks\": []\n    },\n    {\n      \"role\": \"assistant\",\n      \"content\": \"Neural networks are computational models inspired by biological brains...\",\n      \"timestamp\": \"2024-01-15T10:36:03.000Z\",\n      \"usedChunks\": [2, 3, 7]\n    }\n  ],\n  \"createdAt\": \"2024-01-15T10:35:00.000Z\",\n  \"updatedAt\": \"2024-01-15T10:36:03.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List All Conversations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations?fileId={{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversations"],
+              "query": [
+                {
+                  "key": "fileId",
+                  "value": "{{file_id}}",
+                  "description": "Optional: Filter by file ID"
+                }
+              ]
+            },
+            "description": "Get a list of all conversations, optionally filtered by file.\n\n**Query Parameters:**\n- `fileId` (optional): Filter conversations for specific file\n\n**Response:**\nArray of conversation summaries with:\n- `conversationId`: Conversation UUID\n- `fileId`: Associated file ID\n- `filename`: Document filename\n- `messageCount`: Number of messages in conversation\n- `createdAt`: When conversation started\n- `updatedAt`: Last activity timestamp\n- `lastMessage`: Preview of last message (first 100 chars)\n\n**Use Cases:**\n- Display conversation list in UI\n- Find conversations for specific document\n- Show recent activity\n- Conversation management dashboard"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/conversations",
+                  "host": ["{{base_url}}"],
+                  "path": ["conversations"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\",\n    \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n    \"filename\": \"machine-learning-guide.pdf\",\n    \"messageCount\": 6,\n    \"createdAt\": \"2024-01-15T10:35:00.000Z\",\n    \"updatedAt\": \"2024-01-15T10:40:00.000Z\",\n    \"lastMessage\": \"Neural networks are computational models inspired by biological brains. They consist of interconnecte...\"\n  },\n  {\n    \"conversationId\": \"a9b8c7d6-e5f4-3210-fedc-ba9876543210\",\n    \"fileId\": \"b2c3d4e5-f6a7-8901-bcde-f12345678901\",\n    \"filename\": \"python-basics.pdf\",\n    \"messageCount\": 4,\n    \"createdAt\": \"2024-01-15T09:20:00.000Z\",\n    \"updatedAt\": \"2024-01-15T09:25:00.000Z\",\n    \"lastMessage\": \"Python is a high-level, interpreted programming language known for its simplicity and readability...\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Delete Conversation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversation/{{conversation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["conversation", "{{conversation_id}}"]
+            },
+            "description": "Delete a specific conversation and all its messages.\n\n**URL Parameters:**\n- `conversationId`: The conversation UUID to delete\n\n**Response:**\n- `message`: Success confirmation\n- `conversationId`: Deleted conversation ID\n\n**Notes:**\n- This does NOT delete the associated file\n- Action is permanent and cannot be undone\n- Only deletes conversation history\n\n**Error Responses:**\n- 404: Conversation not found\n- 500: Database error"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/conversation/f1e2d3c4-b5a6-7890-dcba-ef0987654321",
+                  "host": ["{{base_url}}"],
+                  "path": ["conversation", "f1e2d3c4-b5a6-7890-dcba-ef0987654321"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Conversation deleted successfully\",\n  \"conversationId\": \"f1e2d3c4-b5a6-7890-dcba-ef0987654321\"\n}"
+            }
+          ]
+        }
+      ],
+      "description": "Conversational Q&A endpoints with context retention and conversation management"
+    },
+    {
+      "name": "Single Question Q&A",
+      "item": [
+        {
+          "name": "Ask Question (Non-Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{file_id}}\",\n  \"question\": \"What is the main conclusion of this document?\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/qa",
+              "host": ["{{base_url}}"],
+              "path": ["qa"]
+            },
+            "description": "Ask a single question about a document without conversation context. Use this for one-off questions.\n\n**Request Body:**\n```json\n{\n  \"fileId\": \"file-uuid\",\n  \"question\": \"Your question here\"\n}\n```\n\n**How It Works:**\n1. Retrieves document by fileId\n2. Scores chunks by question relevance\n3. Selects top 4 relevant chunks (or 3 if no keyword matches)\n4. Generates answer using Ollama\n5. Returns answer (does NOT save to conversation)\n\n**Response Fields:**\n- `answer`: AI-generated response\n- `usedChunks`: Array of chunk IDs used\n\n**When to Use:**\n- Quick one-off questions\n- No need for conversation history\n- Stateless queries\n- API integrations without session management\n\n**Difference from /conversation/chat:**\n- No conversation context\n- No history saved\n- Cannot reference previous questions\n- Simpler, stateless operation\n\n**Error Responses:**\n- 400: Missing fileId or question\n- 404: fileId not found\n- 500: Ollama/processing error"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"question\": \"What is the main conclusion?\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/qa",
+                  "host": ["{{base_url}}"],
+                  "path": ["qa"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"answer\": \"The main conclusion of the document is that machine learning has become an essential tool for data analysis and prediction. The document emphasizes the importance of proper feature engineering, model validation, and understanding the underlying algorithms rather than treating them as black boxes. It concludes by encouraging readers to start with simple models and gradually increase complexity based on actual needs.\",\n  \"usedChunks\": [15, 16, 17]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ask Question (Streaming)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{file_id}}\",\n  \"question\": \"Summarize the key findings in 3 bullet points\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/qa-stream",
+              "host": ["{{base_url}}"],
+              "path": ["qa-stream"]
+            },
+            "description": "Ask a single question with streaming response (SSE). Same as /qa but with real-time token streaming.\n\n**Request Body:**\n```json\n{\n  \"fileId\": \"file-uuid\",\n  \"question\": \"Your question here\"\n}\n```\n\n**Response Format (SSE):**\nServer-Sent Events stream with these event types:\n\n1. **Start Event:**\n```json\ndata: {\"type\": \"start\", \"usedChunks\": [2, 5, 8]}\n```\n\n2. **Token Events:**\n```json\ndata: {\"type\": \"token\", \"content\": \"The\"}\ndata: {\"type\": \"token\", \"content\": \" key\"}\ndata: {\"type\": \"token\", \"content\": \" findings...\"}\n```\n\n3. **Done Event:**\n```json\ndata: {\"type\": \"done\", \"fullText\": \"Complete response\"}\n```\n\n4. **Error Event:**\n```json\ndata: {\"type\": \"error\", \"message\": \"Error description\"}\n```\n\n**Key Differences from /conversation/chat-stream:**\n- No conversation context\n- No conversation history saved\n- Stateless operation\n- Cannot reference previous interactions\n\n**Client Implementation:**\n```javascript\nfetch('/qa-stream', {\n  method: 'POST',\n  headers: {'Content-Type': 'application/json'},\n  body: JSON.stringify({fileId: 'xxx', question: 'yyy'})\n})\n.then(response => {\n  const reader = response.body.getReader();\n  const decoder = new TextDecoder();\n  \n  function readStream() {\n    reader.read().then(({done, value}) => {\n      if (done) return;\n      \n      const text = decoder.decode(value);\n      const lines = text.split('\\n');\n      \n      lines.forEach(line => {\n        if (line.startsWith('data: ')) {\n          const data = JSON.parse(line.slice(6));\n          handleStreamEvent(data);\n        }\n      });\n      \n      readStream();\n    });\n  }\n  \n  readStream();\n});\n```\n\n**Use Cases:**\n- Real-time Q&A interfaces\n- Better UX for long responses\n- Progressive content display\n- One-off questions with streaming"
+          },
+          "response": []
+        }
+      ],
+      "description": "Single question Q&A without conversation context - for one-off queries"
+    },
+    {
+      "name": "File Management",
+      "item": [
+        {
+          "name": "List All Files",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files",
+              "host": ["{{base_url}}"],
+              "path": ["files"]
+            },
+            "description": "Retrieve a list of all uploaded files with metadata.\n\n**Response:**\nArray of file objects containing:\n- `fileId`: File UUID\n- `filename`: Original filename\n- `createdAt`: Upload timestamp\n- `chunkCount`: Number of text chunks\n\n**Use Cases:**\n- Display file library in UI\n- File management dashboard\n- Browse uploaded documents\n- Check processing status\n\n**Notes:**\n- Does not return full text or chunks (use fileId to query)\n- Ordered by upload date\n- Shows all files in database"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/files",
+                  "host": ["{{base_url}}"],
+                  "path": ["files"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n    \"filename\": \"machine-learning-guide.pdf\",\n    \"createdAt\": \"2024-01-15T10:30:00.000Z\",\n    \"chunkCount\": 24\n  },\n  {\n    \"fileId\": \"b2c3d4e5-f6a7-8901-bcde-f12345678901\",\n    \"filename\": \"python-basics.pdf\",\n    \"createdAt\": \"2024-01-15T09:15:00.000Z\",\n    \"chunkCount\": 18\n  },\n  {\n    \"fileId\": \"c3d4e5f6-a7b8-9012-cdef-234567890123\",\n    \"filename\": \"data-structures.docx\",\n    \"createdAt\": \"2024-01-14T14:20:00.000Z\",\n    \"chunkCount\": 32\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Delete File",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["files", "{{file_id}}"]
+            },
+            "description": "Delete a specific file and all its associated data from the database.\n\n**URL Parameters:**\n- `fileId`: The file UUID to delete\n\n**Response:**\n- `message`: Success confirmation\n- `fileId`: Deleted file ID\n\n**What Gets Deleted:**\n- File document and metadata\n- All text chunks\n- Generated summary\n- File from uploads folder (already deleted after processing)\n\n**What Does NOT Get Deleted:**\n- Associated conversations (delete separately if needed)\n- This is intentional - conversations may reference the file\n\n**Important Notes:**\n- Action is permanent and cannot be undone\n- Consider deleting associated conversations first\n- Orphaned conversations will return 404 on file queries\n\n**Error Responses:**\n- 404: fileId not found\n- 500: Database error\n\n**Best Practice:**\n1. List conversations for this fileId\n2. Delete conversations if needed\n3. Then delete the file"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/files/a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                  "host": ["{{base_url}}"],
+                  "path": ["files", "a1b2c3d4-e5f6-7890-abcd-ef1234567890"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"File deleted successfully\",\n  \"fileId\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"\n}"
+            },
+            {
+              "name": "Not Found Error",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/files/invalid-file-id",
+                  "host": ["{{base_url}}"],
+                  "path": ["files", "invalid-file-id"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"fileId not found in database\"\n}"
+            }
+          ]
+        }
+      ],
+      "description": "File management endpoints for listing and deleting uploaded documents"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request script",
+          "// Add any global setup here"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test script",
+          "// Add global test assertions here"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "file_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conversation_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
