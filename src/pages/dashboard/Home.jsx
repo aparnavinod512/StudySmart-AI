@@ -53,6 +53,8 @@ const Home = ({ username, welcomeMessage }) => {
 
   const handleUploadComplete = () => {
     loadRecentFiles();
+    // Navigate to Files page after upload
+    navigate('/dashboard/files');
   };
   // Animation variants for each letter
   const containerVariants = {
@@ -561,7 +563,7 @@ const Home = ({ username, welcomeMessage }) => {
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}>
-                    {file.filename}
+                    {file.customName || file.filename}
                   </h3>
 
                   {/* File Info */}
@@ -769,7 +771,7 @@ const Home = ({ username, welcomeMessage }) => {
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}>
-                        {bookmark.filename}
+                        {bookmark.customName || bookmark.filename}
                       </h4>
                       <div style={{
                         fontSize: '11px',

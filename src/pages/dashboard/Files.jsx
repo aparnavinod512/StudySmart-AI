@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaFilePdf, FaFileWord, FaFileExcel, FaFilePowerpoint, FaFileImage, FaFileAlt, FaFolder, FaClock, FaPlus, FaTrashAlt, FaEllipsisV, FaBookmark } from 'react-icons/fa';
+import { FaFilePdf, FaFileWord, FaFileExcel, FaFilePowerpoint, FaFileImage, FaFileAlt, FaFolder, FaClock, FaPlus, FaTrashAlt, FaBookmark } from 'react-icons/fa';
 import fileService from '../../api/fileService';
 import bookmarkService from '../../api/bookmarkService';
 import FileUpload from '../../components/FileUpload';
@@ -12,6 +12,7 @@ const Files = () => {
   const [loading, setLoading] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [bookmarkedFiles, setBookmarkedFiles] = useState(new Set());
+  const [showChunksTooltip, setShowChunksTooltip] = useState(false);
 
   useEffect(() => {
     loadFiles();
@@ -65,7 +66,7 @@ const Files = () => {
         await bookmarkService.createBookmark({
           type: 'file',
           fileId: file.fileId,
-          filename: file.filename,
+          filename: file.customName || file.filename,
         });
         setBookmarkedFiles(prev => new Set([...prev, file.fileId]));
       }
@@ -236,6 +237,8 @@ const Files = () => {
             gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
             gap: '20px',
             marginBottom: '32px',
+            position: 'relative',
+            zIndex: 10,
           }}>
             <motion.div
               initial={{ opacity: 0, x: -50 }}
@@ -322,6 +325,8 @@ const Files = () => {
                 boxShadow: '0 20px 40px rgba(244, 114, 182, 0.3)',
                 transition: { duration: 0.2 }
               }}
+              onMouseEnter={() => setShowChunksTooltip(true)}
+              onMouseLeave={() => setShowChunksTooltip(false)}
               style={{
                 background: 'linear-gradient(135deg, rgba(244, 114, 182, 0.1) 0%, rgba(251, 191, 36, 0.1) 100%)',
                 padding: '24px',
@@ -329,7 +334,7 @@ const Files = () => {
                 border: '1px solid rgba(244, 114, 182, 0.2)',
                 boxShadow: 'var(--shadow-md)',
                 position: 'relative',
-                overflow: 'hidden',
+                overflow: 'visible',
               }}
             >
               <motion.div
@@ -385,6 +390,48 @@ const Files = () => {
               >
                 📊
               </motion.div>
+
+              {/* Custom Tooltip */}
+              <AnimatePresence>
+                {showChunksTooltip && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    style={{
+                      position: 'absolute',
+                      bottom: '-120px',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                      color: 'white',
+                      padding: '16px 20px',
+                      borderRadius: '12px',
+                      fontSize: '13px',
+                      lineHeight: '1.5',
+                      maxWidth: '280px',
+                      boxShadow: '0 10px 30px rgba(102, 126, 234, 0.4)',
+                      zIndex: 1000,
+                      pointerEvents: 'none',
+                      fontWeight: '500',
+                    }}
+                  >
+                    <div style={{
+                      position: 'absolute',
+                      top: '-6px',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      width: 0,
+                      height: 0,
+                      borderLeft: '8px solid transparent',
+                      borderRight: '8px solid transparent',
+                      borderBottom: '8px solid #667eea',
+                    }} />
+                    Document chunks are smaller segments of text that the AI processes. Breaking documents into chunks allows the AI to efficiently search and retrieve relevant information when answering your questions.
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           </div>
 
@@ -505,13 +552,30 @@ const Files = () => {
                     fontSize: '16px',
                     fontWeight: '600',
                     color: 'var(--text-primary)',
-                    marginBottom: '8px',
+                    marginBottom: '4px',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}>
-                    {file.filename}
+                    {file.customName || file.filename}
                   </h3>
+
+                  {/* Combined Files Indicator */}
+                  {file.isCombined && file.sourceFiles && file.sourceFiles.length > 0 && (
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        color: '#667eea',
+                        marginBottom: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                      title={`Combined from: ${file.sourceFiles.join(', ')}`}
+                    >
+                      📎 {file.sourceFiles.length} files combined
+                    </div>
+                  )}
 
                   {/* File Info */}
                   <div style={{

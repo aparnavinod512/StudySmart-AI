@@ -43,6 +43,14 @@ export const fileService = {
   },
 
   /**
+   * Get specific file by ID with full content (including text)
+   */
+  getFileById: async (fileId) => {
+    const response = await api.get(`/files/${fileId}`);
+    return response.data;
+  },
+
+  /**
    * Update folder
    */
   updateFolder: async (folderId, folderData) => {
@@ -61,9 +69,10 @@ export const fileService = {
   /**
    * Upload single file
    */
-  uploadFile: async (file, onProgress) => {
+  uploadFile: async (file, customName, onProgress) => {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('customName', customName);
 
     const response = await api.post('/upload', formData, {
       headers: {
@@ -82,13 +91,40 @@ export const fileService = {
   /**
    * Upload multiple files (bulk)
    */
-  uploadFiles: async (files, onProgress) => {
+  uploadFiles: async (filesWithNames, onProgress) => {
     const formData = new FormData();
-    files.forEach(file => {
-      formData.append('files', file);
+    filesWithNames.forEach(item => {
+      formData.append('files', item.file);
+      formData.append('customNames', item.customName);
     });
 
     const response = await api.post('/upload/bulk', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      onUploadProgress: (progressEvent) => {
+        if (onProgress && progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onProgress(percentCompleted);
+        }
+      },
+    });
+    return response.data;
+  },
+
+  /**
+   * Upload multiple files combined into single module
+   */
+  uploadFilesCombined: async (files, customName, onProgress) => {
+    const formData = new FormData();
+    // Append all files
+    files.forEach(file => {
+      formData.append('files', file);
+    });
+    // Append single customName
+    formData.append('customName', customName);
+
+    const response = await api.post('/upload/bulk-combined', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

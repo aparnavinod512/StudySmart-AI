@@ -13,15 +13,46 @@ router.get('/', authenticate, async (req, res) => {
     // Users can only see their own files, admins can see all
     const query = req.user.role === 'admin' ? {} : { userId: req.user.userId };
 
-    const files = await FileDocument.find(query, 'fileId filename createdAt chunks userId uploadedBy').lean();
+    const files = await FileDocument.find(query, 'fileId filename customName createdAt chunks userId uploadedBy isCombined sourceFiles').lean();
     const list = files.map(f => ({
       fileId: f.fileId,
       filename: f.filename,
+      customName: f.customName,
       createdAt: f.createdAt,
       chunkCount: f.chunks.length,
-      uploadedBy: f.uploadedBy
+      uploadedBy: f.uploadedBy,
+      isCombined: f.isCombined || false,
+      sourceFiles: f.sourceFiles || []
     }));
     res.json(list);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: err.message || String(err) });
+  }
+});
+
+/**
+ * GET /files/:fileId
+ * Get a specific file with full details including text
+ */
+router.get('/:fileId', authenticate, async (req, res) => {
+  try {
+    const { fileId } = req.params;
+    const file = await FileDocument.findOne({ fileId }).lean();
+
+    if (!file) {
+      return res.status(404).json({ error: 'fileId not found in database' });
+    }
+
+    // Check if user owns the file
+    if (file.userId !== req.user.userId && req.user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Access forbidden',
+        message: 'You do not have access to this file'
+      });
+    }
+
+    res.json(file);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: err.message || String(err) });

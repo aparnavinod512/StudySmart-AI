@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaFilePdf, FaFileWord, FaPaperPlane, FaArrowLeft, FaRobot, FaUser, FaStickyNote, FaBookmark } from 'react-icons/fa';
+import { FaFilePdf, FaFileWord, FaPaperPlane, FaArrowLeft, FaRobot, FaUser, FaStickyNote, FaBookmark, FaEye, FaTimes } from 'react-icons/fa';
 import conversationService from '../../api/conversationService';
 import fileService from '../../api/fileService';
 import noteService from '../../api/noteService';
@@ -22,6 +22,7 @@ const FileChat = () => {
   const [messageToSave, setMessageToSave] = useState(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [bookmarkId, setBookmarkId] = useState(null);
+  const [viewingFile, setViewingFile] = useState(null); // {filename, content}
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -47,9 +48,8 @@ const FileChat = () => {
     try {
       setLoading(true);
 
-      // Get file info
-      const allFiles = await fileService.getFiles();
-      const currentFile = allFiles.find(f => f.fileId === fileId);
+      // Get file info with full content (including text for combined files)
+      const currentFile = await fileService.getFileById(fileId);
 
       if (!currentFile) {
         alert('File not found');
@@ -93,7 +93,7 @@ const FileChat = () => {
 
           setMessages([{
             role: 'assistant',
-            content: `Hi! I'm ready to help you with **${currentFile.filename}**. What would you like to know about this document?`,
+            content: `Hi! I'm ready to help you with **${currentFile.customName || currentFile.filename}**. What would you like to know about this document?`,
             timestamp: new Date(),
           }]);
         }
@@ -105,7 +105,7 @@ const FileChat = () => {
         // Add welcome message
         setMessages([{
           role: 'assistant',
-          content: `Hi! I'm ready to help you with **${currentFile.filename}**. What would you like to know about this document?`,
+          content: `Hi! I'm ready to help you with **${currentFile.customName || currentFile.filename}**. What would you like to know about this document?`,
           timestamp: new Date(),
         }]);
       }
@@ -269,6 +269,46 @@ const FileChat = () => {
     return <FaFileWord style={{ fontSize: '24px', color: '#2B579A' }} />;
   };
 
+  // Extract individual file content from combined text
+  const extractFileContent = (filename) => {
+    if (!file?.text || !file?.isCombined) return '';
+
+    // The format from backend is:
+    // \n\n================================================================================
+    // SOURCE FILE X: filename.pdf
+    // ================================================================================\n\n
+    // {content}
+
+    const separator = '='.repeat(80);
+    const searchPattern = `${separator}\nSOURCE FILE`;
+    const sections = file.text.split(searchPattern);
+
+    for (let i = 1; i < sections.length; i++) {
+      const section = sections[i];
+      // Extract filename from the header
+      const headerMatch = section.match(/\d+:\s*([^\n]+)\n/);
+      if (headerMatch && headerMatch[1].trim() === filename) {
+        // Extract content after the second separator line
+        const contentStart = section.indexOf('\n' + separator + '\n\n');
+        if (contentStart !== -1) {
+          let content = section.substring(contentStart + separator.length + 4);
+          // Remove content from next file if exists
+          const nextFileIndex = content.indexOf('\n\n' + separator);
+          if (nextFileIndex !== -1) {
+            content = content.substring(0, nextFileIndex);
+          }
+          return content.trim();
+        }
+      }
+    }
+    return 'Content not found for this file.';
+  };
+
+  const handleViewFile = (filename) => {
+    const content = extractFileContent(filename);
+    setViewingFile({ filename, content });
+  };
+
   if (loading) {
     return (
       <div style={{
@@ -356,14 +396,22 @@ const FileChat = () => {
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}>
-            {file?.filename}
+            {file?.customName || file?.filename}
           </h2>
           <p style={{
             fontSize: '13px',
             color: 'var(--text-secondary)',
             margin: 0,
           }}>
-            {file?.chunkCount} chunks • AI-powered chat
+            {file?.isCombined && file?.sourceFiles?.length > 0 ? (
+              <>
+                📎 Combined from {file.sourceFiles.length} files: {file.sourceFiles.join(', ')} • {file?.chunkCount} chunks • AI-powered chat
+              </>
+            ) : (
+              <>
+                File: {file?.filename} • {file?.chunkCount} chunks • AI-powered chat
+              </>
+            )}
           </p>
         </div>
 
@@ -391,6 +439,126 @@ const FileChat = () => {
           <FaBookmark />
         </motion.button>
       </motion.div>
+
+      {/* Source Files Grid - Only show for combined files */}
+      {file?.isCombined && file?.sourceFiles && file.sourceFiles.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          style={{
+            background: 'var(--card-gradient)',
+            borderRadius: '16px',
+            padding: '20px',
+            marginBottom: '20px',
+            boxShadow: 'var(--shadow-sm)',
+            border: '1px solid var(--border-primary)',
+          }}
+        >
+          <h3 style={{
+            fontSize: '14px',
+            fontWeight: '600',
+            color: 'var(--text-secondary)',
+            marginBottom: '16px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.5px',
+          }}>
+            Source Files ({file.sourceFiles.length})
+          </h3>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+            gap: '12px',
+          }}>
+            {file.sourceFiles.map((filename, index) => {
+              const getFileIcon = (fname) => {
+                const ext = fname.split('.').pop().toLowerCase();
+                if (ext === 'pdf') return <FaFilePdf style={{ fontSize: '24px', color: '#FF0000' }} />;
+                return <FaFileWord style={{ fontSize: '24px', color: '#2B579A' }} />;
+              };
+
+              return (
+                <motion.div
+                  key={index}
+                  whileHover={{ scale: 1.02, y: -2 }}
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%)',
+                    border: '1px solid rgba(102, 126, 234, 0.1)',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    cursor: 'default',
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  {/* File Icon */}
+                  <div style={{
+                    background: 'rgba(102, 126, 234, 0.1)',
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}>
+                    {getFileIcon(filename)}
+                  </div>
+
+                  {/* File Info */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      marginBottom: '4px',
+                    }} title={filename}>
+                      {filename}
+                    </div>
+                    <div style={{
+                      fontSize: '11px',
+                      color: 'var(--text-tertiary)',
+                    }}>
+                      {filename.split('.').pop().toUpperCase()} Document
+                    </div>
+                  </div>
+
+                  {/* View Button */}
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleViewFile(filename);
+                    }}
+                    style={{
+                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                      border: 'none',
+                      padding: '10px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      color: 'white',
+                      fontSize: '14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      boxShadow: '0 2px 8px rgba(102, 126, 234, 0.3)',
+                    }}
+                    title="View file content"
+                  >
+                    <FaEye />
+                  </motion.button>
+                </motion.div>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
 
       {/* Messages Container */}
       <div style={{
@@ -656,6 +824,151 @@ const FileChat = () => {
               setMessageToSave(null);
             }}
           />
+        )}
+
+        {/* File Viewer Modal */}
+        {viewingFile && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setViewingFile(null)}
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'rgba(0, 0, 0, 0.7)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 2000,
+              padding: '20px',
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: 'white',
+                borderRadius: '20px',
+                padding: '30px',
+                maxWidth: '900px',
+                width: '100%',
+                maxHeight: '85vh',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
+              }}
+            >
+              {/* Header */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '20px',
+                paddingBottom: '20px',
+                borderBottom: '2px solid #f0f0f0',
+              }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h2 style={{
+                    fontSize: '20px',
+                    fontWeight: '700',
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    margin: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {viewingFile.filename}
+                  </h2>
+                  <p style={{
+                    fontSize: '13px',
+                    color: '#666',
+                    margin: '4px 0 0 0',
+                  }}>
+                    File content preview
+                  </p>
+                </div>
+                <motion.button
+                  whileHover={{ scale: 1.1, rotate: 90 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => setViewingFile(null)}
+                  style={{
+                    background: 'rgba(102, 126, 234, 0.1)',
+                    border: 'none',
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#667eea',
+                    fontSize: '20px',
+                    marginLeft: '16px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <FaTimes />
+                </motion.button>
+              </div>
+
+              {/* Content */}
+              <div style={{
+                flex: 1,
+                overflow: 'auto',
+                background: '#f8f9ff',
+                borderRadius: '12px',
+                padding: '24px',
+                border: '1px solid #e0e0e0',
+              }}>
+                <pre style={{
+                  fontFamily: 'monospace',
+                  fontSize: '13px',
+                  lineHeight: '1.6',
+                  color: '#333',
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  wordWrap: 'break-word',
+                }}>
+                  {viewingFile.content}
+                </pre>
+              </div>
+
+              {/* Footer */}
+              <div style={{
+                marginTop: '20px',
+                paddingTop: '20px',
+                borderTop: '2px solid #f0f0f0',
+                textAlign: 'center',
+              }}>
+                <button
+                  onClick={() => setViewingFile(null)}
+                  style={{
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white',
+                    border: 'none',
+                    padding: '12px 32px',
+                    borderRadius: '10px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(102, 126, 234, 0.3)',
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

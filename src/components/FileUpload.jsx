@@ -9,7 +9,7 @@ const FileUpload = ({ onUploadComplete, onClose }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState({});
+  const [customName, setCustomName] = useState(''); // Single name for all files
   const fileInputRef = useRef(null);
 
   const acceptedTypes = {
@@ -73,56 +73,56 @@ const FileUpload = ({ onUploadComplete, onClose }) => {
   const uploadFiles = async () => {
     if (files.length === 0) return;
 
+    // Validate that custom name is provided
+    if (!customName.trim()) {
+      alert('⚠️ Please provide a name for your module before uploading');
+      return;
+    }
+
     setUploading(true);
 
     try {
-      // Upload files one by one
-      for (const fileItem of files) {
-        if (fileItem.status !== 'pending') continue;
+      // Mark all files as uploading
+      setFiles(prev => prev.map(f => ({ ...f, status: 'uploading', progress: 0 })));
 
-        // Update status to uploading
-        setFiles(prev => prev.map(f =>
-          f.id === fileItem.id ? { ...f, status: 'uploading', progress: 0 } : f
-        ));
+      // Use combined upload - all files go into one module
+      const fileArray = files.map(f => f.file);
 
-        try {
-          const result = await fileService.uploadFile(fileItem.file, (progress) => {
-            setFiles(prev => prev.map(f =>
-              f.id === fileItem.id ? { ...f, progress } : f
-            ));
-          });
+      try {
+        await fileService.uploadFilesCombined(
+          fileArray,
+          customName.trim(),
+          (progress) => {
+            // Update progress for all files
+            setFiles(prev => prev.map(f => ({ ...f, progress })));
+          }
+        );
 
-          // Update status to success
-          setFiles(prev => prev.map(f =>
-            f.id === fileItem.id ? { ...f, status: 'success', progress: 100 } : f
-          ));
-        } catch (error) {
-          // Update status to error
-          setFiles(prev => prev.map(f =>
-            f.id === fileItem.id ? {
-              ...f,
-              status: 'error',
-              error: error.response?.data?.detail || error.message || 'Upload failed'
-            } : f
-          ));
-        }
-      }
+        // Mark all files as success
+        setFiles(prev => prev.map(f => ({ ...f, status: 'success', progress: 100 })));
 
-      // Check if all uploads completed
-      const allCompleted = files.every(f => f.status === 'success' || f.status === 'error');
-      const hasSuccessful = files.some(f => f.status === 'success');
+        // Call onUploadComplete to refresh the file list
+        if (onUploadComplete) onUploadComplete();
 
-      if (allCompleted && hasSuccessful) {
+        // Close modal
+        onClose();
+
+        // Show success popup after brief delay (allows exit animation)
         setTimeout(() => {
-          if (onUploadComplete) onUploadComplete();
-          onClose();
+          const fileCount = files.length;
+          alert(`✅ Successfully combined ${fileCount} file${fileCount > 1 ? 's' : ''} into one module!`);
+        }, 300);
 
-          // Show success popup
-          alert('✅ Files uploaded successfully!');
+      } catch (error) {
+        // Mark all files as error
+        const errorMsg = error.response?.data?.detail || error.response?.data?.error || error.message || 'Upload failed';
+        setFiles(prev => prev.map(f => ({
+          ...f,
+          status: 'error',
+          error: errorMsg
+        })));
 
-          // Navigate to Files tab
-          navigate('/dashboard/files');
-        }, 1500);
+        alert(`❌ Upload failed: ${errorMsg}`);
       }
     } finally {
       setUploading(false);
@@ -200,6 +200,54 @@ const FileUpload = ({ onUploadComplete, onClose }) => {
           >
             <FaTimes />
           </button>
+        </div>
+
+        {/* Custom Name Input - Single field for all files */}
+        <div style={{ marginBottom: '24px' }}>
+          <label style={{
+            display: 'block',
+            fontSize: '14px',
+            fontWeight: '600',
+            color: '#333',
+            marginBottom: '8px',
+          }}>
+            Name for Your Module <span style={{ color: '#e74c3c' }}>*</span>
+          </label>
+          <input
+            type="text"
+            placeholder="Enter a name for your module (e.g., Data Structures and Algorithms, Operating Systems)"
+            value={customName}
+            onChange={(e) => setCustomName(e.target.value)}
+            disabled={uploading}
+            style={{
+              width: '100%',
+              padding: '12px 16px',
+              fontSize: '15px',
+              border: customName.trim() ? '2px solid #667eea' : '2px solid #e0e0e0',
+              borderRadius: '12px',
+              outline: 'none',
+              background: '#fff',
+              color: '#333',
+              transition: 'border 0.2s',
+              fontWeight: '500',
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#667eea';
+            }}
+            onBlur={(e) => {
+              if (!customName.trim()) {
+                e.target.style.borderColor = '#e0e0e0';
+              }
+            }}
+          />
+          <p style={{
+            fontSize: '12px',
+            color: '#999',
+            marginTop: '6px',
+            fontStyle: 'italic',
+          }}>
+            This name will be used for all files you upload
+          </p>
         </div>
 
         {/* Drag & Drop Area */}

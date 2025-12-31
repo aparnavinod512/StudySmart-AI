@@ -305,7 +305,7 @@ const LoginForm = () => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
           >
-            <div className="divider">
+            {/*<div className="divider">
               <span>or continue with</span>
             </div>
             <div className="social-buttons">
@@ -322,7 +322,7 @@ const LoginForm = () => {
                 </svg>
                 Google
               </motion.button>
-            </div>
+            </div>*/}
           </motion.div>
         </div>
       </motion.div>
