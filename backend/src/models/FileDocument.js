@@ -23,3 +23,4 @@ const fileSchema = new mongoose.Schema({
 });
 
 export const FileDocument = mongoose.model('FileDocument', fileSchema);
+// Exporting the model to be used in other parts of the application
